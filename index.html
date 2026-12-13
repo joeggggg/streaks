@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Streaks — Habit Heatmap Tracker</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>🔥 Streaks</h1>
+    <div class="header-actions">
+      <button id="addHabitBtn" class="btn btn-primary">+ Add habit</button>
+      <button id="exportBtn" class="btn btn-ghost" title="Export backup JSON">Export</button>
+      <label class="btn btn-ghost" title="Import backup JSON">
+        Import
+        <input type="file" id="importInput" accept="application/json" hidden>
+      </label>
+    </div>
+  </header>
+
+  <main id="habitList" class="habit-list"></main>
+
+  <p id="emptyState" class="empty-state" hidden>No habits yet. Click <strong>+ Add habit</strong> to start tracking.</p>
+
+  <footer class="app-footer">
+    <span id="yearLabel"></span> · data stays in this browser only · export regularly to back up
+  </footer>
+
+  <!-- Add / edit habit dialog -->
+  <dialog id="habitDialog">
+    <form id="habitForm" method="dialog">
+      <h2 id="habitDialogTitle">Add habit</h2>
+      <input type="hidden" id="habitId">
+
+      <label>
+        Name
+        <input type="text" id="habitName" maxlength="40" required placeholder="e.g. Reading">
+      </label>
+
+      <label>
+        Icon (emoji)
+        <input type="text" id="habitIcon" maxlength="4" placeholder="📚">
+      </label>
+
+      <fieldset class="color-fieldset">
+        <legend>Color</legend>
+        <div id="colorSwatches" class="color-swatches"></div>
+        <input type="hidden" id="habitColor">
+      </fieldset>
+
+      <div class="dialog-actions">
+        <button type="button" id="cancelHabitBtn" class="btn btn-ghost">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
