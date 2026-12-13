@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟡 Draft — ready for implementer review |
+| Status | 🟢 v2 live (deployed) — see §Deviations below for a post-launch scope change |
 | Last updated | 13-Dec-2026 |
 | Owner | You (BA, this repo's owner) |
 | Analyst (this doc's author) | Claude Code |
@@ -148,9 +148,19 @@ Single-page architecture: `index.html` (markup + canvas/grid containers) + `styl
 
 ## 9. Open Questions
 
-- None blocking v1 build. Two items deferred to a v2 conversation if the user wants them later: duration/timer logging (would revive the "hours" metric from A1), and weekly-target streak logic (D7).
+- None blocking v1 build. One item deferred further: weekly-target streak logic (D7) remains out of scope. Duration logging (the other deferred item) was requested by the owner post-launch — see §Deviations.
 
 ---
+
+## Deviations (post-launch, owner-directed)
+
+| Date | Change | Supersedes | Why |
+|---|---|---|---|
+| 13-Dec-2026 | **D2 revised**: each tap on a day cell now adds 15 minutes (cycling 0→15→30→45→60→0) instead of a binary done/not-done toggle. Heatmap cell color intensity now scales with minutes logged (translucent at 15m → full saturation at 60m), replacing the flat single-color fill. | D2 (binary tap), and reverses **A1** (which had replaced "total hours" with "total days done") | Owner explicitly asked for a duration-weighted color gradient, closer to the original FocusHero reference's "total hours" stat and GitHub's own commit-density gradient. This was flagged in §8 Dependencies & Risks as a foreseeable ask; schema was versioned from day one specifically so this change wouldn't corrupt existing data. |
+
+**Resulting schema bump**: `version: 1` → `version: 2`. `logs[date]` changed from `true` to a minutes integer (15/30/45/60). The app auto-migrates any v1 backup on load/import (a "done" day becomes a full 60-minute day). Streak logic (D7) is unchanged — a day counts toward the streak if it has any minutes logged (>0), same truthy check as before.
+
+**Total stat**: now shows total time logged (e.g. "2h 30m") instead of a day count, per owner's choice over "both metrics."
 
 ## Deliverables & locations
 
@@ -203,10 +213,11 @@ Single-page architecture: `index.html` (markup + canvas/grid containers) + `styl
 
 - [x] Opening `index.html` directly in a browser (no server, no build) renders the app with no console errors
 - [x] Adding a habit (name + icon + color) creates a new card with an empty Jan–Dec heatmap
-- [x] Clicking today's cell marks it done; clicking again un-marks it; the streak/total update immediately
-- [x] Clicking a past day's cell (e.g. last week) toggles that day independently of today
+- [x] Clicking today's cell adds +15 min, cycling 0→15→30→45→60→0 on repeated taps (superseded binary toggle, see §Deviations); cell color intensity increases with minutes logged
+- [x] Clicking a past day's cell (e.g. last week) cycles that day's minutes independently of today
 - [x] Clicking a future date's cell does nothing (visibly disabled via `.future` class, no click handler attached)
 - [x] Streak counter shows the correct consecutive-day count (verified: today + 1 backfilled day → 🔥2; today not yet marked still counts prior consecutive days, matching the FocusHero reference's "Today" + nonzero streak behavior)
+- [x] A v1 (binary) backup migrates cleanly on load/import: a "done" day becomes a full 60-minute day, verified via Playwright with zero console errors
 - [x] Reloading the page preserves all habits and logs (localStorage persistence)
 - [x] Export produces a valid JSON file (verified filename + download trigger) — manual check still recommended: import that file into a fresh browser profile and confirm identical state
 - [x] Archiving a habit hides it from the main view; it is not deleted and can be restored
@@ -215,3 +226,4 @@ Single-page architecture: `index.html` (markup + canvas/grid containers) + `styl
 ## Review log
 
 - 2026-12-13, Claude Code (self-review during build): all acceptance criteria verified via Playwright smoke test (add habit, toggle today, backfill a past day, streak/total derivation, reload persistence, export download, archive/restore, 375px viewport) — zero console errors across the run. Import round-trip into a separate browser profile not exercised by the automated test; recommend the owner do one manual export→import check.
+- 2026-12-13, Claude Code (post-launch revision): implemented the owner's duration-tap request (see §Deviations). Re-verified via Playwright: v1→v2 migration (done day → 60min), 5-tap cycle (15→30→45→60→wrap to 0, streak resets on wrap), color gradient renders distinct shades at 30m vs 60m, total pill shows correct duration format — zero console errors.

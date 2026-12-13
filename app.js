@@ -3,7 +3,12 @@
 // Data lives entirely in localStorage. See PRP.md for the full spec.
 
 const STORAGE_KEY = 'streaksHabitTracker';
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2; // v2: logs store minutes (0-60, step 15) instead of a boolean
+const MINUTES_PER_TAP = 15;
+const MAX_MINUTES_PER_DAY = 60;
+
+// Alpha (over the dark background) per tap-count level, for the heatmap gradient.
+const INTENSITY_ALPHA = { 15: 0.35, 30: 0.55, 45: 0.75, 60: 1 };
 
 const PALETTE = [
   '#f97316', // orange
@@ -27,15 +32,33 @@ function emptyState() {
   return { version: SCHEMA_VERSION, habits: [] };
 }
 
+// v1 logs were `{ date: true }` (binary done/not-done). v2 logs are
+// `{ date: minutes }` (0-60 in 15-min steps). Treat any v1 "done" day as a
+// full 60-minute day so existing streaks/colors carry over faithfully.
+function migrateFromV1(oldState) {
+  const habits = oldState.habits.map(h => {
+    const logs = {};
+    Object.entries(h.logs || {}).forEach(([date, done]) => {
+      if (done) logs[date] = MAX_MINUTES_PER_DAY;
+    });
+    return { ...h, logs };
+  });
+  return { version: SCHEMA_VERSION, habits };
+}
+
+function coerceState(parsed) {
+  if (!parsed || !Array.isArray(parsed.habits)) return null;
+  if (parsed.version === 1) return migrateFromV1(parsed);
+  if (parsed.version === SCHEMA_VERSION) return parsed;
+  return null;
+}
+
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return emptyState();
-    const parsed = JSON.parse(raw);
-    if (!parsed || parsed.version !== SCHEMA_VERSION || !Array.isArray(parsed.habits)) {
-      return emptyState();
-    }
-    return parsed;
+    const coerced = coerceState(JSON.parse(raw));
+    return coerced || emptyState();
   } catch (e) {
     console.error('Failed to load state, starting fresh.', e);
     return emptyState();
@@ -110,12 +133,30 @@ function computeStreak(habit) {
   return count;
 }
 
-function computeTotal(habit) {
-  return Object.values(habit.logs).filter(Boolean).length;
+function computeTotalMinutes(habit) {
+  return Object.values(habit.logs).reduce((sum, m) => sum + (m || 0), 0);
 }
 
-function isDoneToday(habit) {
-  return !!habit.logs[dateKey(startOfToday())];
+function formatDuration(totalMinutes) {
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  if (h === 0) return `${m}m`;
+  if (m === 0) return `${h}h`;
+  return `${h}h ${m}m`;
+}
+
+function minutesToday(habit) {
+  return habit.logs[dateKey(startOfToday())] || 0;
+}
+
+function hexToRgba(hex, alpha) {
+  const h = hex.replace('#', '');
+  const full = h.length === 3 ? h.split('').map(c => c + c).join('') : h;
+  const num = parseInt(full, 16);
+  const r = (num >> 16) & 255;
+  const g = (num >> 8) & 255;
+  const b = num & 255;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
 // ---------- Habit mutations ----------
@@ -129,10 +170,12 @@ function toggleDay(habitId, dateObj) {
   if (dateObj.getFullYear() !== currentYear()) return;
 
   const key = dateKey(dateObj);
-  if (habit.logs[key]) {
-    delete habit.logs[key];
+  const current = habit.logs[key] || 0;
+  const next = current + MINUTES_PER_TAP;
+  if (next > MAX_MINUTES_PER_DAY) {
+    delete habit.logs[key]; // 5th tap wraps back to empty
   } else {
-    habit.logs[key] = true;
+    habit.logs[key] = next;
   }
   saveState();
   renderAll();
@@ -272,15 +315,14 @@ function renderHabitCard(habit, isFirst, isLast) {
   stats.className = 'habit-stats';
 
   const streak = computeStreak(habit);
-  const total = computeTotal(habit);
-  const done = isDoneToday(habit);
+  const todayMinutes = minutesToday(habit);
+  const done = todayMinutes > 0;
 
   const statusPill = document.createElement('span');
   statusPill.className = `pill ${done ? 'pill-done' : 'pill-today'}`;
-  statusPill.textContent = done ? '✓ Done' : 'Today';
-  if (!done) {
-    statusPill.addEventListener('click', () => toggleDay(habit.id, startOfToday()));
-  }
+  statusPill.textContent = done ? `✓ ${formatDuration(todayMinutes)}` : 'Today';
+  statusPill.title = 'Tap to log 15 more minutes for today';
+  statusPill.addEventListener('click', () => toggleDay(habit.id, startOfToday()));
 
   const streakPill = document.createElement('span');
   streakPill.className = 'pill';
@@ -288,7 +330,7 @@ function renderHabitCard(habit, isFirst, isLast) {
 
   const totalPill = document.createElement('span');
   totalPill.className = 'pill';
-  totalPill.textContent = `${total} days`;
+  totalPill.textContent = formatDuration(computeTotalMinutes(habit));
 
   stats.append(statusPill, streakPill, totalPill);
 
@@ -357,15 +399,18 @@ function buildHeatmapDom(habit) {
       const outOfYear = day.getFullYear() !== year;
       const isFuture = day > today;
       const key = dateKey(day);
-      const isFilled = !outOfYear && !!habit.logs[key];
+      const minutes = outOfYear ? 0 : (habit.logs[key] || 0);
 
       if (outOfYear) {
         cell.style.visibility = 'hidden';
       } else {
-        if (isFilled) cell.classList.add('filled');
+        if (minutes > 0) {
+          cell.classList.add('filled');
+          cell.style.background = hexToRgba(habit.color, INTENSITY_ALPHA[minutes]);
+        }
         if (isFuture) cell.classList.add('future');
         if (dateKey(day) === dateKey(today)) cell.classList.add('today');
-        cell.title = `${key}${isFilled ? ' — done' : ''}`;
+        cell.title = `${key}${minutes ? ' — ' + formatDuration(minutes) : ''}`;
         if (!isFuture) {
           cell.addEventListener('click', () => toggleDay(habit.id, day));
         }
@@ -443,12 +488,12 @@ document.getElementById('importInput').addEventListener('change', (e) => {
   const reader = new FileReader();
   reader.onload = () => {
     try {
-      const parsed = JSON.parse(reader.result);
-      if (!parsed || parsed.version !== SCHEMA_VERSION || !Array.isArray(parsed.habits)) {
+      const coerced = coerceState(JSON.parse(reader.result));
+      if (!coerced) {
         alert('This file does not look like a Streaks backup (unexpected format or version).');
         return;
       }
-      state = parsed;
+      state = coerced;
       saveState();
       renderAll();
     } catch (err) {
