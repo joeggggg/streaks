@@ -1,0 +1,217 @@
+# PRP — Homemade Habit Heatmap Tracker
+
+| Field | Value |
+|---|---|
+| Status | 🟡 Draft — ready for implementer review |
+| Last updated | 13-Dec-2026 |
+| Owner | You (BA, this repo's owner) |
+| Analyst (this doc's author) | Claude Code |
+| Default implementer | Antigravity (Gemini) — or any capable agent, per the originating repo's cross-agent PRP protocol (`agent-coworking-setup/docs/prp-protocol.md`) |
+| Pickup note | Interview complete (8 scope decisions locked, 3 analyst assumptions flagged). Nothing built yet. Implementer: read §6 "Constraints" before writing code — two decisions there override the literal FocusHero screenshot. |
+
+---
+
+## 1. Requirement
+
+**What**: A single-user, browser-based, local-first habit tracker whose main view is a GitHub-contribution-style annual heatmap per habit — one row-grid per habit, Mon/Wed/Fri day labels, Jan–Dec columns, a streak badge, and a Done/Today status pill — visually modeled on the attached FocusHero screenshot.
+
+**Why**: The user wants a lightweight personal tool to visualize daily consistency across ~5 self-improvement habits (reading, piano, language, drawing, gym), reinforcing streaks the way GitHub's contribution graph reinforces commit consistency. "Homemade" is explicit — this is a personal project, not a product to harden or scale.
+
+**Who**: Single user (the repo owner). No multi-user, no sharing, no accounts.
+
+### Locked scope decisions (from interview, 13-Dec-2026)
+
+| # | Decision | Chosen | Why / effort note |
+|---|---|---|---|
+| D1 | Platform | Web app, browser-based | Works on any device via a URL/file, no app-store overhead; can be opened on phone browser too. Lowest effort of the platform options. |
+| D2 | Data input | Tap Done / Not-done (binary) | Matches the streak-first UX of the reference screenshot; far less build effort than a live timer. |
+| D3 | Users & storage | Single-user, local-first (browser storage, no login, no backend) | Simplest, fully private, zero hosting cost. Trade-off accepted: no built-in cross-device sync (mitigated by D9 export/import). |
+| D4 | Build location | Dedicated repo (`joeggggg/streaks`, repo root) | Originally scoped for `agent-coworking-setup/habit-heatmap-tracker/`; moved to its own repo at your request — still versioned in git, just standalone. |
+| D5 | Habit list | Editable in-app (add/rename/remove/reorder/archive) | A config-file-only approach would need a code edit every time a habit changes — not worth saving the (small) UI effort. |
+| D6 | Heatmap time scope | Full calendar year, Jan–Dec, resets each January | Matches the reference screenshot exactly. |
+| D7 | Streak logic | Consecutive-day streak only (no weekly targets) | Simplest model; matches the screenshot's single 🔥 counter. Weekly-target partial credit was explicitly declined as added complexity. |
+| D8 | Tech stack | Plain HTML/CSS/JS, zero build step, `localStorage` | No npm/build tooling to maintain solo; open `index.html` and it works. Trade-off accepted: no component framework if the project grows later. |
+
+### Analyst assumptions (not asked directly — flagged per protocol, challenge before building if wrong)
+
+| # | Assumption | Rationale | Impact if wrong |
+|---|---|---|---|
+| A1 | "Total hours" (e.g. "200h 25m") in the screenshot is **replaced by "Total days done"** (a count) | D2 chose binary Done/Not-done, not duration logging — there is no time data to sum. Carrying the "hours" label forward would be decorative and misleading. | Low — cosmetic label change only, easy to revise if the user later wants duration tracking (see §9 Out of Scope / future). |
+| A2 | Any **past day's cell is editable** (backfill a missed log), not only "today" | A habit tracker that only allows logging "today" is unusable after a missed day or late entry. The screenshot's "Today" pill is read as the *current-day quick-action*, not a restriction on other cells. | Low-medium — if wrong, remove backfill editing and lock all past cells read-only. |
+| A3 | Week grid starts **Monday** (ISO convention), matching the row labels "Mon / Wed / Fri" in the screenshot | Standard outside the US; also matches the reference image's visible row order. | Low — single constant to flip to Sunday-start if the user prefers. |
+
+---
+
+## 2. Goals & Success Metrics
+
+| Goal | Metric | Target |
+|---|---|---|
+| Reinforce daily consistency | User opens the tracker and logs ≥1 habit | Daily, self-reported (no analytics — single user, local tool) |
+| Visual streak motivation at a glance | Time to see "am I on track today" | Single screen, no scrolling needed for 5 habits on a laptop viewport |
+| Zero maintenance burden | Setup effort to resume using after a break | Open `index.html` in any browser, data already there (no login, no server to restart) |
+| No data loss | Backup exists before any risky browser action (clearing site data, new device) | Export-to-JSON button available and documented in README |
+
+## 3. Scope
+
+### In Scope
+- Single static web app (`index.html` + JS + CSS), no backend, no build step
+- Up to a reasonable number of habits (design for 5–10; no hard architectural cap)
+- Add / rename / reorder / archive habit (D5)
+- Per-habit color (user-pickable from a small fixed palette, matching the screenshot's per-habit coloring)
+- Per-habit icon/emoji (free-text or small emoji picker, matching 📚🎵🇩🇪🎨💪ы style)
+- Annual heatmap grid per habit, Jan–Dec, Monday-start weeks (D6, A3)
+- Click any day cell to toggle Done/Not-done, including past days (A2)
+- Current streak counter (🔥) per habit (D7)
+- "Total days done" counter per habit, replacing "hours" (A1)
+- Today's status pill per habit: "Today" (action) → becomes "Done" once logged
+- Data persisted to `localStorage`, versioned schema (see §6)
+- Export all data to a downloadable JSON file; import/restore from that JSON file
+- Responsive layout usable on a phone browser (single column stacks habit cards)
+
+### Out of Scope (v1)
+- Multi-user / accounts / login
+- Cloud sync or hosted backend
+- Duration/timer-based logging (A1's reason — may become a v2 toggle)
+- Weekly-target streak logic (D7)
+- Notifications / reminders
+- Native mobile app
+- Analytics, telemetry, or any network calls at all
+
+## 4. User Personas & Jobs to Be Done
+
+| Persona | JTBD |
+|---|---|
+| Solo self-improver (the repo owner) | "When I sit down each day, I want to tap off the habits I did, so I can see my streak and stay motivated without needing an account or a phone app install." |
+
+## 5. User Stories (Summary)
+
+| ID | Story | Priority |
+|---|---|---|
+| US-01 | As the user, I can add a new habit with a name, icon and color | Must |
+| US-02 | As the user, I can rename, reorder, or archive an existing habit | Must |
+| US-03 | As the user, I can click today's cell on a habit's heatmap to mark it done, and click again to undo | Must |
+| US-04 | As the user, I can click any past day's cell to backfill or correct a log | Must |
+| US-05 | As the user, I can see my current streak (🔥 N) and total days-done count per habit | Must |
+| US-06 | As the user, I can see the full Jan–Dec heatmap for each habit, colored per-habit | Must |
+| US-07 | As the user, I can export all my data to a JSON file, and re-import it (new device or after clearing browser data) | Must |
+| US-08 | As the user, the app works on both a laptop and a phone browser without horizontal scrolling breaking the layout | Should |
+| US-09 | As the user, archived habits are hidden from the main view but not deleted, and I can restore them | Could |
+| US-10 | As the user, I can toggle light/dark visual theme (screenshot uses dark theme) | Could |
+
+## 6. Solution Overview
+
+```mermaid
+flowchart TD
+    A[index.html loads] --> B[app.js reads localStorage]
+    B --> C{Data exists?}
+    C -->|No| D[Seed: empty habit list, show 'add your first habit']
+    C -->|Yes| E[Render habit cards in saved order]
+    E --> F[Each card: header + streak/total pill + Jan-Dec heatmap grid]
+    F --> G[User clicks a day cell]
+    G --> H[Toggle done-state for that habit+date in state]
+    H --> I[Recompute streak + total for that habit]
+    I --> J[Persist whole state to localStorage]
+    J --> F
+    E --> K[User clicks Export]
+    K --> L[Serialize state to JSON, trigger file download]
+    E --> M[User clicks Import]
+    M --> N[Read JSON file, validate schema version, replace state]
+    N --> J
+```
+
+Single-page architecture: `index.html` (markup + canvas/grid containers) + `style.css` (dark theme, per-habit CSS custom properties for color) + `app.js` (state, rendering, localStorage, import/export). No framework, no bundler, no network calls.
+
+## 7. Requirements
+
+### Functional
+- CRUD on habits (name, icon, color, archived flag, sort order)
+- Toggle a day's done-state for a given habit (any date within the current or past calendar year; future dates not toggleable)
+- Derive and display: current streak, total days done, per habit
+- Render a 7-row × ~53-column heatmap per habit for Jan 1 – Dec 31 of the current year
+- Export full app state as a downloadable `.json` file
+- Import a previously-exported `.json` file, validated against a schema `version` field before overwriting state
+
+### Non-Functional
+- Zero backend, zero network calls — fully offline-capable once loaded
+- Zero build step — `index.html` opens directly in any modern browser (file:// or any static host)
+- No external dependencies / CDNs (works with no internet connection)
+- Data schema includes a `version` field from day one, so future migrations (e.g. adding duration tracking) don't corrupt existing `localStorage` data
+- Responsive down to a ~375px-wide phone viewport
+
+## 8. Dependencies & Risks
+
+| Item | Type | Mitigation |
+|---|---|---|
+| `localStorage` is cleared (browser data wipe, private browsing, new device) | Risk — data loss | Export/import JSON backup (US-07); README tells the user to export periodically |
+| No framework — all DOM work is manual | Dependency (none, by design — D8) | Keep `app.js` modular (state module / render module) even without a framework, so it stays maintainable solo |
+| User wants duration tracking later (contradicts A1) | Risk — scope creep vs. assumption | Schema is versioned; a v2 migration can add an optional `durationMinutes` field per log entry without breaking v1 data |
+
+## 9. Open Questions
+
+- None blocking v1 build. Two items deferred to a v2 conversation if the user wants them later: duration/timer logging (would revive the "hours" metric from A1), and weekly-target streak logic (D7).
+
+---
+
+## Deliverables & locations
+
+| Artifact | Path | State |
+|---|---|---|
+| This PRP | `/home/user/streaks/PRP.md` | ✅ authored |
+| App entry point | `/home/user/streaks/index.html` | ⬜ not started |
+| Styles | `/home/user/streaks/style.css` | ⬜ not started |
+| App logic | `/home/user/streaks/app.js` | ⬜ not started |
+| Project README | `/home/user/streaks/README.md` | ⬜ not started |
+
+## Status
+
+🔨 Not started — interview and PRP authoring complete. No code written yet.
+
+## To-do (for the implementer)
+
+1. Scaffold `index.html` with a header, an "+ Add habit" control, and a container for habit cards. No `<script src>` CDN — inline or local `app.js` only.
+2. Define the state shape in `app.js`, e.g.:
+   ```js
+   {
+     version: 1,
+     habits: [
+       { id, name, icon, color, archived: false, sortOrder: 0,
+         logs: { "2026-01-05": true, "2026-01-06": true, ... } }
+     ]
+   }
+   ```
+3. Implement render: one card per non-archived habit, each with icon/name header, streak + total pills, and the Jan–Dec heatmap grid (Monday-start weeks, per A3).
+4. Implement click-to-toggle on any past-or-today cell; block future dates.
+5. Implement streak + total-days-done derivation from `logs` (D7, A1).
+6. Implement habit CRUD UI (add/rename/reorder/archive) per D5 and US-01/US-02/US-09.
+7. Implement Export (download JSON of current state) and Import (file picker, validate `version`, replace state) per US-07.
+8. Style per `style.css`: dark theme by default, CSS custom property per habit for its heatmap color, responsive down to ~375px (US-08).
+9. Write `README.md`: what this is, how to open it (just open `index.html`), how to back up data (export button), and the schema `version` so a future agent knows what "v1" data looks like.
+10. Update this PRP's §Status and tick off each step above as done; log any deviation from A1/A2/A3 or D1–D8 as a new row in a "Deviations" sub-section before building it.
+
+## Constraints / lessons
+
+- **No frameworks, no bundler, no CDN script tags** — D8 is binding. If a future agent is tempted to reach for React/Vite "for maintainability," that re-opens D8 and must be flagged to the owner first, not silently done.
+- **No network calls of any kind** — this is a fully offline, fully local tool. Don't add analytics, font CDNs, or "just one" API call.
+- **Schema versioning from the start** — even though v1 is simple, ship `version: 1` in the stored object now; it's free today and expensive to retrofit later.
+- **A1 is a real scope change from the reference screenshot** — the "total hours" stat becomes "total days done." Don't quietly restore an hours metric without data to back it (there is no duration input in v1).
+
+## Pickup instructions
+
+> Resuming this task: read `PRP.md` (at the root of `joeggggg/streaks`) in full, especially §1 (locked decisions D1–D8 and assumptions A1–A3) and §6 (binding constraints). Nothing is built yet — start at To-do step 1. If any locked decision or assumption looks wrong once you're building, log it under a new "Deviations" heading in this PRP and ask the owner before proceeding — don't silently reinterpret.
+
+## Acceptance criteria
+
+- [ ] Opening `index.html` directly in a browser (no server, no build) renders the app with no console errors
+- [ ] Adding a habit (name + icon + color) creates a new card with an empty Jan–Dec heatmap
+- [ ] Clicking today's cell marks it done; clicking again un-marks it; the streak/total update immediately
+- [ ] Clicking a past day's cell (e.g. last week) toggles that day independently of today
+- [ ] Clicking a future date's cell does nothing (or is visibly disabled)
+- [ ] Streak counter shows the correct consecutive-day count after a manual test sequence (done, done, done, skip, done → streak resets to 1 on the last done)
+- [ ] Reloading the page preserves all habits and logs (localStorage persistence)
+- [ ] Export produces a valid JSON file; importing that same file into a fresh browser profile restores identical state
+- [ ] Archiving a habit hides it from the main view; it is not deleted and can be restored
+- [ ] Layout remains usable (no horizontal scroll clipping controls) at a 375px-wide viewport
+
+## Review log
+
+*(empty — to be appended by the final reviewer after implementation)*
