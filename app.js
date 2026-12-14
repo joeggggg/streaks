@@ -3,12 +3,18 @@
 // Data lives entirely in localStorage. See PRP.md for the full spec.
 
 const STORAGE_KEY = 'streaksHabitTracker';
-const SCHEMA_VERSION = 2; // v2: logs store minutes (0-60, step 15) instead of a boolean
-const MINUTES_PER_TAP = 15;
-const MAX_MINUTES_PER_DAY = 60;
+const SCHEMA_VERSION = 3; // v3: tap step & daily max are per-habit (tapStep, maxMinutes) instead of global
+const DEFAULT_TAP_STEP = 15;
+const DEFAULT_MAX_MINUTES = 60;
 
-// Alpha (blended over the light card background) per tap-count level, for the heatmap gradient.
-const INTENSITY_ALPHA = { 15: 0.4, 30: 0.6, 45: 0.8, 60: 1 };
+// Alpha (blended over the light card background) for the heatmap gradient,
+// scaled by how much of the habit's own daily max has been logged. This
+// replaces a lookup table keyed to the old fixed 15/30/45/60 steps, since
+// step size and daily max are now configurable per habit.
+function intensityAlpha(minutes, maxMinutes) {
+  const ratio = Math.min(1, minutes / maxMinutes);
+  return 0.2 + ratio * 0.8;
+}
 
 const PALETTE = [
   '#ff6b6b', // coral red
@@ -50,22 +56,36 @@ function emptyState() {
 }
 
 // v1 logs were `{ date: true }` (binary done/not-done). v2 logs are
-// `{ date: minutes }` (0-60 in 15-min steps). Treat any v1 "done" day as a
-// full 60-minute day so existing streaks/colors carry over faithfully.
+// `{ date: minutes }` (0-60 in 15-min steps, one global step/cap). Treat any
+// v1 "done" day as a full 60-minute day so existing streaks/colors carry
+// over faithfully.
 function migrateFromV1(oldState) {
   const habits = oldState.habits.map(h => {
     const logs = {};
     Object.entries(h.logs || {}).forEach(([date, done]) => {
-      if (done) logs[date] = MAX_MINUTES_PER_DAY;
+      if (done) logs[date] = DEFAULT_MAX_MINUTES;
     });
     return { ...h, logs };
   });
+  return { version: 2, habits };
+}
+
+// v3 makes tap step and daily max configurable per habit instead of one
+// global 15-min/60-min pair. Defaulting to those old globals means every
+// existing habit (and its logged minutes) keeps behaving exactly as before.
+function migrateFromV2(oldState) {
+  const habits = oldState.habits.map(h => ({
+    tapStep: DEFAULT_TAP_STEP,
+    maxMinutes: DEFAULT_MAX_MINUTES,
+    ...h,
+  }));
   return { version: SCHEMA_VERSION, habits };
 }
 
 function coerceState(parsed) {
   if (!parsed || !Array.isArray(parsed.habits)) return null;
-  if (parsed.version === 1) return migrateFromV1(parsed);
+  if (parsed.version === 1) return migrateFromV2(migrateFromV1(parsed));
+  if (parsed.version === 2) return migrateFromV2(parsed);
   if (parsed.version === SCHEMA_VERSION) return parsed;
   return null;
 }
@@ -189,9 +209,9 @@ function toggleDay(habitId, dateObj) {
 
   const key = dateKey(dateObj);
   const current = habit.logs[key] || 0;
-  const next = current + MINUTES_PER_TAP;
-  if (next > MAX_MINUTES_PER_DAY) {
-    delete habit.logs[key]; // 5th tap wraps back to empty
+  const next = current + habit.tapStep;
+  if (next > habit.maxMinutes) {
+    delete habit.logs[key]; // tap past the daily max wraps back to empty
   } else {
     habit.logs[key] = next;
   }
@@ -228,6 +248,8 @@ function upsertHabitFromForm() {
   const icon = document.getElementById('habitIcon').value.trim() || '✅';
   const color = document.getElementById('habitColor').value || PALETTE[0];
   const actor = document.getElementById('habitActor').value.trim();
+  const tapStep = parseInt(document.getElementById('habitStep').value, 10) || DEFAULT_TAP_STEP;
+  const maxMinutes = parseInt(document.getElementById('habitMax').value, 10) || DEFAULT_MAX_MINUTES;
 
   if (!name) return;
 
@@ -238,6 +260,8 @@ function upsertHabitFromForm() {
       habit.icon = icon;
       habit.color = color;
       habit.actor = actor;
+      habit.tapStep = tapStep;
+      habit.maxMinutes = maxMinutes;
     }
   } else {
     const maxSort = state.habits.reduce((m, h) => Math.max(m, h.sortOrder), -1);
@@ -247,6 +271,8 @@ function upsertHabitFromForm() {
       icon,
       color,
       actor,
+      tapStep,
+      maxMinutes,
       archived: false,
       sortOrder: maxSort + 1,
       logs: {},
@@ -345,7 +371,7 @@ function renderHabitCard(habit, isFirst, isLast) {
   const statusPill = document.createElement('span');
   statusPill.className = `pill ${done ? 'pill-done' : 'pill-today'}`;
   statusPill.textContent = done ? `✓ ${formatDuration(todayMinutes)}` : 'Today';
-  statusPill.title = 'Tap to log 15 more minutes for today';
+  statusPill.title = `Tap to add ${formatDuration(habit.tapStep)} (goal ${formatDuration(habit.maxMinutes)}/day)`;
   statusPill.addEventListener('click', () => toggleDay(habit.id, startOfToday()));
 
   const streakPill = document.createElement('span');
@@ -356,7 +382,11 @@ function renderHabitCard(habit, isFirst, isLast) {
   totalPill.className = 'pill';
   totalPill.textContent = formatDuration(computeTotalMinutes(habit));
 
-  stats.append(statusPill, streakPill, totalPill);
+  const goalPill = document.createElement('span');
+  goalPill.className = 'pill pill-goal';
+  goalPill.textContent = `Goal ${formatDuration(habit.maxMinutes)}`;
+
+  stats.append(statusPill, streakPill, totalPill, goalPill);
 
   head.append(title, stats);
   card.appendChild(head);
@@ -430,13 +460,14 @@ function buildHeatmapDom(habit) {
       } else {
         if (minutes > 0) {
           cell.classList.add('filled');
-          cell.style.background = hexToRgba(habit.color, INTENSITY_ALPHA[minutes]);
-          if (minutes >= MAX_MINUTES_PER_DAY) cell.classList.add('maxed');
+          cell.style.background = hexToRgba(habit.color, intensityAlpha(minutes, habit.maxMinutes));
+          if (minutes >= habit.maxMinutes) cell.classList.add('maxed');
         }
         if (isFuture) cell.classList.add('future');
         if (dateKey(day) === dateKey(today)) cell.classList.add('today');
         const who = habit.actor ? `${habit.actor} — ` : '';
-        cell.title = `${who}${habit.name}, ${key}${minutes ? ': ' + formatDuration(minutes) : ': not logged'}`;
+        const logged = minutes ? `: ${formatDuration(minutes)}` : ': not logged';
+        cell.title = `${who}${habit.name}, ${key}${logged} (goal ${formatDuration(habit.maxMinutes)})`;
         if (!isFuture) {
           cell.addEventListener('click', () => toggleDay(habit.id, day));
         }
@@ -485,6 +516,8 @@ function openHabitDialog(habit) {
   document.getElementById('habitName').value = habit ? habit.name : '';
   document.getElementById('habitIcon').value = habit ? habit.icon : '';
   document.getElementById('habitActor').value = habit ? (habit.actor || '') : '';
+  document.getElementById('habitStep').value = habit ? habit.tapStep : DEFAULT_TAP_STEP;
+  document.getElementById('habitMax').value = habit ? habit.maxMinutes : DEFAULT_MAX_MINUTES;
   const color = habit ? habit.color : PALETTE[state.habits.length % PALETTE.length];
   document.getElementById('habitColor').value = color;
   renderColorSwatches(color);
