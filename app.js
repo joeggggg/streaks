@@ -24,12 +24,22 @@ const PALETTE = [
 const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MONTH_LABELS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
-// The heatmap's fixed display window. Anchored to Dec 2026 (not "current
-// calendar year") per owner request, since the owner started using this app
-// a few weeks before year-end and wants a continuous Dec 2026 - Dec 2027
-// strip rather than one that resets and drops Dec 2026 on Jan 1, 2027.
-const VIEW_START = new Date(2026, 11, 1);  // Tue 1 Dec 2026
-const VIEW_END = new Date(2027, 11, 31);   // Fri 31 Dec 2027
+// The heatmap's display window auto-rolls forward every year. It is always a
+// 13-month strip from Dec 1 of some year through Dec 31 of the next, so it
+// never resets and drops the current December on Jan 1 (the original owner
+// request). EPOCH_ANCHOR is the very first such window (Dec 2026, when the
+// owner started using the app); every Dec 1 after that, the window advances
+// to the next Dec-to-Dec strip automatically — no code change needed.
+const EPOCH_ANCHOR = new Date(2026, 11, 1); // Tue 1 Dec 2026 — first window's start
+
+function getViewRange(today = new Date()) {
+  let startYear = today.getFullYear();
+  if (today.getMonth() < 11) startYear -= 1; // before December => still in the prior window
+  let start = new Date(startYear, 11, 1);
+  if (start < EPOCH_ANCHOR) start = new Date(EPOCH_ANCHOR);
+  const end = new Date(start.getFullYear() + 1, 11, 31);
+  return { start, end };
+}
 
 let state = loadState();
 
@@ -96,7 +106,8 @@ function startOfToday() {
 }
 
 function isInViewRange(d) {
-  return d >= VIEW_START && d <= VIEW_END;
+  const { start, end } = getViewRange();
+  return d >= start && d <= end;
 }
 
 // Monday-start weeks covering [start, end] inclusive. Pure date arithmetic
@@ -262,8 +273,9 @@ function renderAll() {
   });
 
   renderArchivedSection(archived);
+  const { start: rangeStart, end: rangeEnd } = getViewRange();
   document.getElementById('yearLabel').textContent =
-    `${MONTH_LABELS[VIEW_START.getMonth()]} ${VIEW_START.getFullYear()} – ${MONTH_LABELS[VIEW_END.getMonth()]} ${VIEW_END.getFullYear()}`;
+    `${MONTH_LABELS[rangeStart.getMonth()]} ${rangeStart.getFullYear()} – ${MONTH_LABELS[rangeEnd.getMonth()]} ${rangeEnd.getFullYear()}`;
 }
 
 function renderArchivedSection(archived) {
@@ -369,7 +381,8 @@ function makeIconBtn(symbol, title, onClick, disabled) {
 }
 
 function buildHeatmapDom(habit) {
-  const weeks = buildWeeks(VIEW_START, VIEW_END);
+  const { start: rangeStart, end: rangeEnd } = getViewRange();
+  const weeks = buildWeeks(rangeStart, rangeEnd);
   const today = startOfToday();
 
   const scroll = document.createElement('div');

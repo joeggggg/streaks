@@ -11,7 +11,7 @@ Just open `index.html` in any modern browser — no build step, no server, no si
 - Click **+ Add habit** to create one (name, emoji icon, color, and optionally **who's tracking it** — e.g. "Dad" — shown as a small tag next to the habit name, handy on a shared family board).
 - Click any day cell (today or in the past) to log **+15 minutes** for that day. Tap again to add another 15 — up to 1 hour (4 taps), then a 5th tap wraps back to empty. The cell's color gets brighter/more saturated the more you've logged that day.
 - 🔥 shows your current consecutive-day streak (any day with ≥15 min logged counts); the pill on the right shows total time logged in the tracked window.
-- The heatmap currently shows a fixed **Dec 2026 – Dec 2027** window (not "this calendar year") — see `PRP.md` § Deviations for why.
+- The heatmap shows a rolling **13-month Dec-to-Dec window** (not "this calendar year"), currently **Dec 2026 – Dec 2027**. It auto-rolls forward every Dec 1st (next: Dec 2027 – Dec 2028, then Dec 2028 – Dec 2029, and so on) — no manual update needed. See `PRP.md` § Deviations for why.
 - **Export** downloads a full backup as JSON. **Import** restores from that file.
 - Archive a habit to hide it without deleting it; restore it any time from "Archived habits" at the bottom.
 
