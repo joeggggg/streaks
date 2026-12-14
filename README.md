@@ -41,6 +41,10 @@ Because it's local-only, clearing your browser's site data (or switching browser
 
 `logs` values are minutes (15/30/45/60) rather than a boolean — each tap on a day cell adds 15 minutes, wrapping back to 0 after a 5th tap. `version` is bumped whenever the schema changes; the app auto-migrates a v1 backup (binary done/not-done) by treating any "done" day as a full 60-minute day.
 
+## Design
+
+Bright, playful, light theme (not the original dark GitHub-style look) — rainbow habit palette, gradient accents, rounded "candy" shapes, and a glow effect on a fully-logged (1h) day. Chosen to feel inviting for a kid using it alongside the owner, rather than like a developer tool.
+
 ## Tech
 
 Plain HTML, CSS and vanilla JS. No frameworks, no bundler, no dependencies, no CDN scripts — by design (see PRP.md § Constraints).

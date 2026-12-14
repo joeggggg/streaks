@@ -1,14 +1,18 @@
 :root {
-  color-scheme: dark;
-  --bg: #0d0d10;
-  --panel: #17171c;
-  --panel-border: #2a2a32;
-  --text: #e9e9ee;
-  --text-dim: #9a9aa5;
-  --accent: #f97316;
-  --cell-empty: #24242c;
-  --cell-size: 12px;
+  color-scheme: light;
+  --bg-top: #fff4e6;
+  --bg-bottom: #fffdf8;
+  --panel: #ffffff;
+  --panel-border: #ece6fb;
+  --text: #2b2250;
+  --text-dim: #8a86a3;
+  --accent-a: #ff5d8f; /* bubblegum pink */
+  --accent-b: #ffb84d; /* sunset orange */
+  --accent-grad: linear-gradient(135deg, var(--accent-a), var(--accent-b));
+  --cell-empty: #e9eefa;
+  --cell-size: 13px;
   --cell-gap: 3px;
+  --shadow-soft: 0 8px 20px rgba(151, 117, 250, 0.14);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
@@ -16,7 +20,8 @@
 
 body {
   margin: 0;
-  background: var(--bg);
+  min-height: 100vh;
+  background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 320px);
   color: var(--text);
   padding: 20px 16px 60px;
 }
@@ -28,12 +33,18 @@ body {
   flex-wrap: wrap;
   gap: 12px;
   max-width: 980px;
-  margin: 0 auto 20px;
+  margin: 0 auto 24px;
 }
 
 .app-header h1 {
-  font-size: 22px;
+  font-size: 26px;
   margin: 0;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  background: var(--accent-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .header-actions {
@@ -44,24 +55,31 @@ body {
 .btn {
   font: inherit;
   font-size: 13px;
-  padding: 8px 14px;
-  border-radius: 8px;
-  border: 1px solid var(--panel-border);
+  font-weight: 700;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 2px solid var(--panel-border);
   background: var(--panel);
   color: var(--text);
   cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
 }
 
 .btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #1a1206;
-  font-weight: 600;
+  background: var(--accent-grad);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(255, 93, 143, 0.35);
 }
 
 .btn-ghost:hover,
 .btn:hover {
-  border-color: var(--accent);
+  border-color: var(--accent-a);
+  transform: translateY(-1px);
+}
+
+.btn-primary:hover {
+  transform: translateY(-1px) scale(1.02);
 }
 
 .habit-list {
@@ -69,14 +87,15 @@ body {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
 }
 
 .habit-card {
   background: var(--panel);
-  border: 1px solid var(--panel-border);
-  border-radius: 14px;
-  padding: 16px;
+  border: 2px solid var(--panel-border);
+  border-radius: 22px;
+  padding: 18px 18px 14px;
+  box-shadow: var(--shadow-soft);
 }
 
 .habit-card-head {
@@ -85,15 +104,19 @@ body {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .habit-title {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 600;
-  font-size: 15px;
+  font-weight: 800;
+  font-size: 17px;
+}
+
+.habit-title > span:first-child {
+  font-size: 22px;
 }
 
 .habit-sub {
@@ -111,10 +134,12 @@ body {
 
 .pill {
   font-size: 12px;
-  padding: 4px 10px;
+  font-weight: 700;
+  padding: 5px 12px;
   border-radius: 999px;
-  border: 1px solid var(--panel-border);
-  background: #1e1e26;
+  border: 2px solid var(--panel-border);
+  background: #f6f4fe;
+  color: var(--text);
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -123,19 +148,21 @@ body {
 
 .pill-today {
   cursor: pointer;
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--accent-a);
+  background: #fff0f6;
+  color: #e8197a;
 }
 
 .pill-done {
   cursor: pointer;
-  color: #4ade80;
-  border-color: #234d33;
+  background: #e3fbe9;
+  color: #2b8a3e;
+  border-color: #b7f0c3;
 }
 
 .habit-menu {
   display: flex;
-  gap: 4px;
+  gap: 2px;
 }
 
 .icon-btn {
@@ -143,14 +170,15 @@ body {
   border: none;
   color: var(--text-dim);
   cursor: pointer;
-  font-size: 14px;
-  padding: 2px 6px;
-  border-radius: 6px;
+  font-size: 15px;
+  padding: 3px 7px;
+  border-radius: 8px;
+  transition: background 0.12s ease, color 0.12s ease;
 }
 
 .icon-btn:hover {
-  color: var(--text);
-  background: #222229;
+  color: var(--accent-a);
+  background: #fdeef3;
 }
 
 .heatmap-scroll {
@@ -170,6 +198,7 @@ body {
   gap: var(--cell-gap);
   margin-bottom: 4px;
   font-size: 10px;
+  font-weight: 700;
   color: var(--text-dim);
   height: 12px;
 }
@@ -183,23 +212,32 @@ body {
 .day-cell {
   width: var(--cell-size);
   height: var(--cell-size);
-  border-radius: 3px;
+  border-radius: 5px;
   background: var(--cell-empty);
   cursor: pointer;
   border: 1px solid transparent;
+  transition: transform 0.1s ease, background-color 0.15s ease;
 }
 
-.day-cell.filled {
-  background: var(--habit-color, var(--accent));
+.day-cell:not(.future):hover {
+  transform: scale(1.18);
+}
+
+.day-cell:not(.future):active {
+  transform: scale(1.35);
 }
 
 .day-cell.today {
-  box-shadow: 0 0 0 1px var(--text);
+  box-shadow: 0 0 0 2px var(--accent-a);
+}
+
+.day-cell.maxed {
+  box-shadow: 0 0 0 1px #fff, 0 0 8px 2px var(--habit-color, var(--accent-a));
 }
 
 .day-cell.future {
   cursor: not-allowed;
-  opacity: 0.35;
+  opacity: 0.4;
 }
 
 .day-labels {
@@ -207,6 +245,7 @@ body {
   grid-template-rows: repeat(7, var(--cell-size));
   gap: var(--cell-gap);
   font-size: 10px;
+  font-weight: 700;
   color: var(--text-dim);
   padding-right: 6px;
 }
@@ -227,6 +266,7 @@ body {
   margin: 40px auto;
   text-align: center;
   color: var(--text-dim);
+  font-size: 15px;
 }
 
 .app-footer {
@@ -240,37 +280,45 @@ body {
 dialog {
   background: var(--panel);
   color: var(--text);
-  border: 1px solid var(--panel-border);
-  border-radius: 14px;
-  padding: 20px;
+  border: 2px solid var(--panel-border);
+  border-radius: 22px;
+  padding: 22px;
   width: min(360px, 90vw);
+  box-shadow: var(--shadow-soft);
 }
 
 dialog::backdrop {
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(60, 40, 90, 0.35);
 }
 
 dialog h2 {
   margin: 0 0 16px;
-  font-size: 16px;
+  font-size: 18px;
+  font-weight: 800;
 }
 
 dialog label {
   display: block;
   font-size: 13px;
+  font-weight: 600;
   color: var(--text-dim);
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 dialog input[type="text"] {
   width: 100%;
-  margin-top: 4px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--panel-border);
-  background: #1e1e26;
+  margin-top: 5px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 2px solid var(--panel-border);
+  background: #faf9ff;
   color: var(--text);
   font: inherit;
+}
+
+dialog input[type="text"]:focus {
+  outline: none;
+  border-color: var(--accent-a);
 }
 
 .color-fieldset {
@@ -281,27 +329,34 @@ dialog input[type="text"] {
 
 .color-fieldset legend {
   font-size: 13px;
+  font-weight: 600;
   color: var(--text-dim);
   padding: 0;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
 .color-swatches {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
 .swatch {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   cursor: pointer;
-  border: 2px solid transparent;
+  border: 3px solid transparent;
+  transition: transform 0.1s ease;
+}
+
+.swatch:hover {
+  transform: scale(1.15);
 }
 
 .swatch.selected {
   border-color: var(--text);
+  transform: scale(1.1);
 }
 
 .dialog-actions {
@@ -312,6 +367,6 @@ dialog input[type="text"] {
 }
 
 @media (max-width: 480px) {
-  :root { --cell-size: 9px; --cell-gap: 2px; }
+  :root { --cell-size: 10px; --cell-gap: 2px; }
   .habit-card-head { flex-direction: column; align-items: flex-start; }
 }

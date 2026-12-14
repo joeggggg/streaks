@@ -7,18 +7,18 @@ const SCHEMA_VERSION = 2; // v2: logs store minutes (0-60, step 15) instead of a
 const MINUTES_PER_TAP = 15;
 const MAX_MINUTES_PER_DAY = 60;
 
-// Alpha (over the dark background) per tap-count level, for the heatmap gradient.
-const INTENSITY_ALPHA = { 15: 0.35, 30: 0.55, 45: 0.75, 60: 1 };
+// Alpha (blended over the light card background) per tap-count level, for the heatmap gradient.
+const INTENSITY_ALPHA = { 15: 0.4, 30: 0.6, 45: 0.8, 60: 1 };
 
 const PALETTE = [
-  '#f97316', // orange
-  '#22c55e', // green
-  '#60a5fa', // blue
-  '#eab308', // yellow
-  '#2dd4bf', // teal
-  '#f472b6', // pink
-  '#a78bfa', // purple
-  '#f87171', // red
+  '#ff6b6b', // coral red
+  '#ffa94d', // tangerine
+  '#ffd43b', // sunshine yellow
+  '#69db7c', // lime green
+  '#22d3c7', // turquoise
+  '#4da3ff', // sky blue
+  '#9775fa', // grape purple
+  '#f783ac', // bubblegum pink
 ];
 
 const DAY_LABELS = ['Mon', '', 'Wed', '', 'Fri', '', ''];
@@ -407,6 +407,7 @@ function buildHeatmapDom(habit) {
         if (minutes > 0) {
           cell.classList.add('filled');
           cell.style.background = hexToRgba(habit.color, INTENSITY_ALPHA[minutes]);
+          if (minutes >= MAX_MINUTES_PER_DAY) cell.classList.add('maxed');
         }
         if (isFuture) cell.classList.add('future');
         if (dateKey(day) === dateKey(today)) cell.classList.add('today');
