@@ -21,8 +21,15 @@ const PALETTE = [
   '#f783ac', // bubblegum pink
 ];
 
-const DAY_LABELS = ['Mon', '', 'Wed', '', 'Fri', '', ''];
+const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MONTH_LABELS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+// The heatmap's fixed display window. Anchored to Dec 2026 (not "current
+// calendar year") per owner request, since the owner started using this app
+// a few weeks before year-end and wants a continuous Dec 2026 - Dec 2027
+// strip rather than one that resets and drops Dec 2026 on Jan 1, 2027.
+const VIEW_START = new Date(2026, 11, 1);  // Tue 1 Dec 2026
+const VIEW_END = new Date(2027, 11, 31);   // Fri 31 Dec 2027
 
 let state = loadState();
 
@@ -88,22 +95,22 @@ function startOfToday() {
   return d;
 }
 
-function currentYear() {
-  return startOfToday().getFullYear();
+function isInViewRange(d) {
+  return d >= VIEW_START && d <= VIEW_END;
 }
 
-// Monday-start weeks covering Jan 1 – Dec 31 of `year`.
+// Monday-start weeks covering [start, end] inclusive. Pure date arithmetic
+// (JS Date handles month/year rollovers and real day-counts, 28-31, itself),
+// so this is correct for any range regardless of month lengths or leap years.
 // Returns an array of weeks, each an array of 7 Date objects (Mon..Sun).
-function buildWeeks(year) {
-  const jan1 = new Date(year, 0, 1);
-  const isoDow = (jan1.getDay() + 6) % 7; // Mon=0 .. Sun=6
-  const gridStart = new Date(jan1);
-  gridStart.setDate(jan1.getDate() - isoDow);
+function buildWeeks(start, end) {
+  const isoDow = (start.getDay() + 6) % 7; // Mon=0 .. Sun=6
+  const gridStart = new Date(start);
+  gridStart.setDate(start.getDate() - isoDow);
 
-  const dec31 = new Date(year, 11, 31);
   const weeks = [];
   let cursor = new Date(gridStart);
-  while (cursor <= dec31) {
+  while (cursor <= end) {
     const week = [];
     for (let i = 0; i < 7; i++) {
       week.push(new Date(cursor));
@@ -167,7 +174,7 @@ function toggleDay(habitId, dateObj) {
 
   const today = startOfToday();
   if (dateObj > today) return;
-  if (dateObj.getFullYear() !== currentYear()) return;
+  if (!isInViewRange(dateObj)) return;
 
   const key = dateKey(dateObj);
   const current = habit.logs[key] || 0;
@@ -209,6 +216,7 @@ function upsertHabitFromForm() {
   const name = document.getElementById('habitName').value.trim();
   const icon = document.getElementById('habitIcon').value.trim() || '✅';
   const color = document.getElementById('habitColor').value || PALETTE[0];
+  const actor = document.getElementById('habitActor').value.trim();
 
   if (!name) return;
 
@@ -218,6 +226,7 @@ function upsertHabitFromForm() {
       habit.name = name;
       habit.icon = icon;
       habit.color = color;
+      habit.actor = actor;
     }
   } else {
     const maxSort = state.habits.reduce((m, h) => Math.max(m, h.sortOrder), -1);
@@ -226,6 +235,7 @@ function upsertHabitFromForm() {
       name,
       icon,
       color,
+      actor,
       archived: false,
       sortOrder: maxSort + 1,
       logs: {},
@@ -252,7 +262,8 @@ function renderAll() {
   });
 
   renderArchivedSection(archived);
-  document.getElementById('yearLabel').textContent = String(currentYear());
+  document.getElementById('yearLabel').textContent =
+    `${MONTH_LABELS[VIEW_START.getMonth()]} ${VIEW_START.getFullYear()} – ${MONTH_LABELS[VIEW_END.getMonth()]} ${VIEW_END.getFullYear()}`;
 }
 
 function renderArchivedSection(archived) {
@@ -276,7 +287,7 @@ function renderArchivedSection(archived) {
     row.style.margin = '8px 0';
 
     const label = document.createElement('span');
-    label.textContent = `${habit.icon} ${habit.name}`;
+    label.textContent = habit.actor ? `${habit.actor} — ${habit.icon} ${habit.name}` : `${habit.icon} ${habit.name}`;
     row.appendChild(label);
 
     const restoreBtn = document.createElement('button');
@@ -301,7 +312,8 @@ function renderHabitCard(habit, isFirst, isLast) {
 
   const title = document.createElement('div');
   title.className = 'habit-title';
-  title.innerHTML = `<span>${habit.icon}</span><span>${escapeHtml(habit.name)}</span>`;
+  const actorTag = habit.actor ? `<span class="actor-tag">${escapeHtml(habit.actor)}</span>` : '';
+  title.innerHTML = `${actorTag}<span class="habit-icon">${habit.icon}</span><span>${escapeHtml(habit.name)}</span>`;
 
   const menu = document.createElement('div');
   menu.className = 'habit-menu';
@@ -357,8 +369,7 @@ function makeIconBtn(symbol, title, onClick, disabled) {
 }
 
 function buildHeatmapDom(habit) {
-  const year = currentYear();
-  const weeks = buildWeeks(year);
+  const weeks = buildWeeks(VIEW_START, VIEW_END);
   const today = startOfToday();
 
   const scroll = document.createElement('div');
@@ -383,7 +394,7 @@ function buildHeatmapDom(habit) {
   heatmap.className = 'heatmap';
 
   weeks.forEach(week => {
-    const monthStart = week.find(d => d.getDate() === 1 && d.getFullYear() === year);
+    const monthStart = week.find(d => d.getDate() === 1 && isInViewRange(d));
     const label = document.createElement('span');
     label.style.width = 'var(--cell-size)';
     label.textContent = monthStart ? MONTH_LABELS[monthStart.getMonth()] : '';
@@ -396,12 +407,12 @@ function buildHeatmapDom(habit) {
       const cell = document.createElement('div');
       cell.className = 'day-cell';
 
-      const outOfYear = day.getFullYear() !== year;
+      const outOfRange = !isInViewRange(day);
       const isFuture = day > today;
       const key = dateKey(day);
-      const minutes = outOfYear ? 0 : (habit.logs[key] || 0);
+      const minutes = outOfRange ? 0 : (habit.logs[key] || 0);
 
-      if (outOfYear) {
+      if (outOfRange) {
         cell.style.visibility = 'hidden';
       } else {
         if (minutes > 0) {
@@ -411,7 +422,8 @@ function buildHeatmapDom(habit) {
         }
         if (isFuture) cell.classList.add('future');
         if (dateKey(day) === dateKey(today)) cell.classList.add('today');
-        cell.title = `${key}${minutes ? ' — ' + formatDuration(minutes) : ''}`;
+        const who = habit.actor ? `${habit.actor} — ` : '';
+        cell.title = `${who}${habit.name}, ${key}${minutes ? ': ' + formatDuration(minutes) : ': not logged'}`;
         if (!isFuture) {
           cell.addEventListener('click', () => toggleDay(habit.id, day));
         }
@@ -459,6 +471,7 @@ function openHabitDialog(habit) {
   document.getElementById('habitId').value = habit ? habit.id : '';
   document.getElementById('habitName').value = habit ? habit.name : '';
   document.getElementById('habitIcon').value = habit ? habit.icon : '';
+  document.getElementById('habitActor').value = habit ? (habit.actor || '') : '';
   const color = habit ? habit.color : PALETTE[state.habits.length % PALETTE.length];
   document.getElementById('habitColor').value = color;
   renderColorSwatches(color);

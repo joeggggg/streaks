@@ -43,6 +43,16 @@
         <input type="text" id="habitIcon" maxlength="4" placeholder="📚">
       </label>
 
+      <label>
+        Who's tracking this? (optional)
+        <input type="text" id="habitActor" maxlength="20" placeholder="e.g. Dad" list="actorSuggestions">
+        <datalist id="actorSuggestions">
+          <option value="Dad">
+          <option value="Mom">
+          <option value="Kid">
+        </datalist>
+      </label>
+
       <fieldset class="color-fieldset">
         <legend>Color</legend>
         <div id="colorSwatches" class="color-swatches"></div>

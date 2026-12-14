@@ -1,6 +1,6 @@
 # Streaks — Habit Heatmap Tracker
 
-A homemade, single-user habit tracker with a GitHub-contribution-style annual heatmap per habit, inspired by apps like FocusHero.
+A homemade habit tracker with a GitHub-contribution-style heatmap per habit, inspired by apps like FocusHero. Built for local-only, single-device storage, but shareable across family members on one screen (each habit can optionally be tagged with who's tracking it).
 
 See [`PRP.md`](./PRP.md) for the full spec: locked scope decisions, assumptions, user stories, and acceptance criteria.
 
@@ -8,9 +8,10 @@ See [`PRP.md`](./PRP.md) for the full spec: locked scope decisions, assumptions,
 
 Just open `index.html` in any modern browser — no build step, no server, no sign-in, no network calls. Works from a local file or from a static host (e.g. GitHub Pages).
 
-- Click **+ Add habit** to create one (name, emoji icon, color).
+- Click **+ Add habit** to create one (name, emoji icon, color, and optionally **who's tracking it** — e.g. "Dad" — shown as a small tag next to the habit name, handy on a shared family board).
 - Click any day cell (today or in the past) to log **+15 minutes** for that day. Tap again to add another 15 — up to 1 hour (4 taps), then a 5th tap wraps back to empty. The cell's color gets brighter/more saturated the more you've logged that day.
-- 🔥 shows your current consecutive-day streak (any day with ≥15 min logged counts); the pill on the right shows total time logged this year.
+- 🔥 shows your current consecutive-day streak (any day with ≥15 min logged counts); the pill on the right shows total time logged in the tracked window.
+- The heatmap currently shows a fixed **Dec 2026 – Dec 2027** window (not "this calendar year") — see `PRP.md` § Deviations for why.
 - **Export** downloads a full backup as JSON. **Import** restores from that file.
 - Archive a habit to hide it without deleting it; restore it any time from "Archived habits" at the bottom.
 
@@ -30,16 +31,17 @@ Because it's local-only, clearing your browser's site data (or switching browser
       "id": "uuid",
       "name": "Reading",
       "icon": "📚",
-      "color": "#f97316",
+      "color": "#ff6b6b",
+      "actor": "Dad",
       "archived": false,
       "sortOrder": 0,
-      "logs": { "2026-01-05": 60, "2026-01-06": 15 }
+      "logs": { "2026-12-05": 60, "2026-12-06": 15 }
     }
   ]
 }
 ```
 
-`logs` values are minutes (15/30/45/60) rather than a boolean — each tap on a day cell adds 15 minutes, wrapping back to 0 after a 5th tap. `version` is bumped whenever the schema changes; the app auto-migrates a v1 backup (binary done/not-done) by treating any "done" day as a full 60-minute day.
+`logs` values are minutes (15/30/45/60) rather than a boolean — each tap on a day cell adds 15 minutes, wrapping back to 0 after a 5th tap. `actor` is optional free text (blank if omitted). `version` is bumped whenever the schema changes; the app auto-migrates a v1 backup (binary done/not-done) by treating any "done" day as a full 60-minute day.
 
 ## Design
 
